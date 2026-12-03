@@ -198,6 +198,9 @@ textarea.field{flex:none;height:96px;padding:12px 16px;resize:none;font-size:13p
 .ev-card h2{margin:0 0 6px;font-family:var(--display);font-weight:400;font-size:38px}
 .ev-card p{margin:0;font-family:var(--display);font-size:24px;text-align:center}
 .ev-dino{width:260px;height:260px}
+.warn-wrap{width:min(520px,92vw);display:flex;flex-direction:column;align-items:center;gap:6px}
+.warn-bubble{font-size:30px;padding:22px 28px}
+@media (max-height:600px){.warn-wrap .ev-dino{width:170px;height:170px}.warn-bubble{font-size:24px;min-height:70px;padding:12px 20px}}
 .ev-shake{animation:shake .5s 3}
 .ev-pop{animation:hop .7s ease-out 2}
 .toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--white);padding:14px 22px;border-radius:16px;font-size:17px;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
@@ -314,6 +317,15 @@ textarea.field{flex:none;height:96px;padding:12px 16px;resize:none;font-size:13p
   </div>
 </div>
 
+<div class="modal warn" id="warn" hidden role="dialog" aria-modal="true" aria-label="남은 시간 알림">
+  <div class="warn-wrap">
+    <div class="bubble warn-bubble" id="warn-text"></div>
+    <svg class="bubble-tail" width="40" height="20" viewBox="0 0 40 20" aria-hidden="true"><path d="M0 0h40L20 20z" fill="#fff"/></svg>
+    <div class="ev-dino" id="warn-dino"></div>
+    <button class="btn-back" id="warn-ok">알았어!</button>
+  </div>
+</div>
+
 <div class="modal evolve" id="evolve" hidden role="dialog" aria-modal="true" aria-label="뭉치 진화">
   <div class="ev-card">
     <h2 id="ev-title"></h2>
@@ -412,7 +424,7 @@ textarea.field{flex:none;height:96px;padding:12px 16px;resize:none;font-size:13p
     <div class="panel right">
       <h2>하루 규칙</h2>
       <div class="stepper-row">하루 시청 시간
-        <div class="stepper"><button data-step="dailyMinutes" data-d="-5" aria-label="시청 시간 줄이기">−</button><output id="o-min"></output><button data-step="dailyMinutes" data-d="5" aria-label="시청 시간 늘리기">+</button></div>
+        <div class="stepper"><button data-step="dailyMinutes" data-d="-1" aria-label="시청 시간 1분 줄이기">−</button><output id="o-min"></output><button data-step="dailyMinutes" data-d="1" aria-label="시청 시간 1분 늘리기">+</button></div>
       </div>
       <div class="stepper-row">하루 영상 개수
         <div class="stepper"><button data-step="dailyCount" data-d="-1" aria-label="영상 개수 줄이기">−</button><output id="o-cnt"></output><button data-step="dailyCount" data-d="1" aria-label="영상 개수 늘리기">+</button></div>
@@ -1047,9 +1059,22 @@ function startTick() {
     today.watchedSec++;
     if (++saveTick % 5 === 0) saveToday();
     $('#p-time').textContent = Math.ceil(remainingSec() / 60);
-    if (remainingSec() <= 0) { stopPlayer(); finishDay('time'); }
+    if (remainingSec() <= 0) { stopPlayer(); finishDay('time'); return; }
+    if (remainingSec() > WARN_SEC) { if (today.warned) { today.warned = false; saveToday(); } }
+    else if (!today.warned) { today.warned = true; saveToday(); showWarn(); }
   }, 1000);
 }
+const WARN_SEC = 300;
+function showWarn() {
+  try { player && player.pauseVideo(); } catch (e) {}
+  $('#warn-text').textContent = '이제 5분 남았어!\n마무리 준비하자~';
+  $('#warn-dino').innerHTML = charHTML('excited', cname(), stageOf(pet.level), curChar());
+  $('#warn').hidden = false;
+}
+$('#warn-ok').addEventListener('click', () => {
+  $('#warn').hidden = true;
+  try { if (player && current && remainingSec() > 0) player.playVideo(); } catch (e) {}
+});
 function stopTick() { clearInterval(tick); tick = null; saveToday(); }
 function stopPlayer() { try { player && player.stopVideo(); } catch (e) {} stopTick(); setPlaying(false); }
 function onEnded() {
@@ -1296,18 +1321,28 @@ $('#pa-results').addEventListener('click', async (e) => {
 });
 
 // 하루 규칙
-const LIMITS = { dailyMinutes: [5, 180], dailyCount: [1, 20] };
+const LIMITS = { dailyMinutes: [1, 180], dailyCount: [1, 20] };
 function renderRules() {
   $('#o-min').textContent = settings.dailyMinutes + '분';
   $('#o-cnt').textContent = settings.dailyCount + '개';
   $$('[data-opt]').forEach((c) => { c.checked = !!settings[c.dataset.opt]; });
   $('#pa-cookies').textContent = '지금 모은 쿠키 ' + pet.cookies + '개';
 }
-$$('[data-step]').forEach((b) => b.addEventListener('click', () => {
+function stepOnce(b) {
   const k = b.dataset.step, [lo, hi] = LIMITS[k];
   settings[k] = Math.min(hi, Math.max(lo, settings[k] + (+b.dataset.d)));
   saveSettings(); renderRules(); renderAppTab();
-}));
+}
+$$('[data-step]').forEach((b) => {
+  let t1 = null, t2 = null, held = false;
+  const stop = () => { clearTimeout(t1); clearInterval(t2); t1 = t2 = null; };
+  b.addEventListener('pointerdown', () => {
+    held = false; stop();
+    t1 = setTimeout(() => { held = true; t2 = setInterval(() => stepOnce(b), 90); }, 450);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, stop));
+  b.addEventListener('click', () => { if (!held) stepOnce(b); held = false; });
+});
 $$('[data-opt]').forEach((c) => c.addEventListener('change', () => {
   settings[c.dataset.opt] = c.checked; saveSettings();
   if (c.dataset.opt === 'hideShorts') { cache = {}; saveCache(); refreshAll(true); toast('채널 영상 목록을 다시 불러올게요'); }
