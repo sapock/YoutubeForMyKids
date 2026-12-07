@@ -1097,11 +1097,12 @@ function finishDay(reason) {
   const first = !today.finished;
   if (first || today.reason !== reason) {
     today.finished = true; today.reason = reason;
-    const earn = first && !today.cookie && (
+    const earn = first && (
       (reason === 'count' && settings.cookieOnCount) ||
       (reason === 'time' && settings.cookieOnTime) ||
       (reason === 'self' && settings.cookieOnSelfStop && today.watchedCount > 0));
-    if (earn) { today.cookie = true; pet.cookies++; savePet(); }
+    today.cookie = earn; // 이번 끝남에서 쿠키를 받았는지(화면 표시용)
+    if (earn) { pet.cookies++; savePet(); }
     saveToday();
   }
   showDone();
@@ -1393,8 +1394,7 @@ $('#pa-bonus').addEventListener('click', () => {
 });
 $('#pa-reset').addEventListener('click', () => {
   if (!confirm('오늘 본 시간과 개수를 처음으로 돌릴까요?')) return;
-  const keepCookie = today.cookie;
-  today = freshDay(); today.cookie = keepCookie; saveToday(); renderAppTab(); toast('오늘 기록을 처음으로 돌렸어요');
+  today = freshDay(); saveToday(); renderAppTab(); toast('오늘 기록을 처음으로 돌렸어요');
 });
 $('#pa-refresh').addEventListener('click', () => { refreshAll(true); toast('채널 영상을 새로 불러올게요'); });
 
