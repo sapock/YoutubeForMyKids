@@ -437,6 +437,7 @@ textarea.field{flex:none;height:96px;padding:12px 16px;resize:none;font-size:13p
       <div class="split"><h2>쿠키 보상</h2><span class="hint" id="pa-cookies" style="font-size:16px"></span></div>
       <label class="check">오늘은 그만 볼래를 스스로 누르면 쿠키 1개<input type="checkbox" data-opt="cookieOnSelfStop"></label>
       <label class="check">영상 개수를 다 지키면 쿠키 1개<input type="checkbox" data-opt="cookieOnCount"></label>
+      <label class="check">정해진 시간을 다 쓰면 쿠키 1개<input type="checkbox" data-opt="cookieOnTime"></label>
       <button class="btn-peach" id="pa-gift">칭찬 쿠키 직접 주기</button>
     </div>
   </div>
@@ -466,7 +467,7 @@ const LS = {
 const DEFAULTS = {
   pin: null, apiKey: '', dailyMinutes: 30, dailyCount: 3,
   returnToList: true, autoplay: false, hideShorts: true,
-  cookieOnSelfStop: true, cookieOnCount: true,
+  cookieOnSelfStop: true, cookieOnCount: true, cookieOnTime: true,
   shareOn: false, ghToken: '', ghUser: ''   // 목록 공유 (토큰은 이 기기에만, 옮기기 코드에도 넣지 않음)
 };
 let settings = Object.assign({}, DEFAULTS, LS.get('settings', {}));
@@ -1098,6 +1099,7 @@ function finishDay(reason) {
     today.finished = true; today.reason = reason;
     const earn = first && !today.cookie && (
       (reason === 'count' && settings.cookieOnCount) ||
+      (reason === 'time' && settings.cookieOnTime) ||
       (reason === 'self' && settings.cookieOnSelfStop && today.watchedCount > 0));
     if (earn) { today.cookie = true; pet.cookies++; savePet(); }
     saveToday();
@@ -1108,7 +1110,7 @@ function showDone() {
   const T = {
     count: ['약속을 잘 지켰어요!', '오늘 볼 영상을 다 봤어. ' + josa(cname(), '은', '는') + ' 이제 잘 시간이야.'],
     self: ['스스로 끝냈구나, 멋져!', josa(cname(), '은', '는') + ' 이제 잘 시간이야. 내일 또 같이 보자!'],
-    time: ['오늘 시간이 다 됐어요', josa(cname(), '은', '는') + ' 이제 잘 시간이야. 내일 또 같이 보자!']
+    time: [today.cookie ? '약속한 시간을 다 봤어요!' : '오늘 시간이 다 됐어요', josa(cname(), '은', '는') + ' 이제 잘 시간이야. 내일 또 같이 보자!']
   }[today.reason] || ['오늘은 여기까지!', '내일 또 같이 보자!'];
   $('#d-title').textContent = T[0];
   $('#d-text').textContent = T[1];
